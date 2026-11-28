@@ -5,11 +5,11 @@ IR course project (USI 2026-27, topic 13: Plants and flowers).
 ## Layout
 | Folder | What |
 |---|---|
-| `crawler/` | `crawl.py` scrapes 3 sources → `data/plants.jsonl`; `normalize.py` maps each site's vocabulary to one schema |
+| `crawler/` | `crawl.py` scrapes 3 sources → `data/plants.jsonl`; `normalize.py` maps each site's vocabulary to one schema; `enrich.py` merges plants found in more than one source and estimates missing zone and light |
 | `indexer/` | `inverted.py`: inverted index, BM25 with field weights, word-pair (phrase) bonus, Rocchio; `index.py`: stop list, plural stemming, search, facets, highlighted snippets, paging |
 | `backend/` | FastAPI: `GET /api/search` (paged), `GET /api/stats` |
-| `data/` | `plants.jsonl`, the 1,500 crawled records, 500 per source (cached pages in `data/raw/` are not in git) |
-| `eval/` | `relevance.py`: offline check of ranking changes (P@10, MAP, search by plant name, simulated feedback) on test queries judged from the records |
+| `data/` | `plants.jsonl`: 1,475 plants from 1,500 crawled records, 500 per source (cached pages in `data/raw/` are not in git) |
+| `eval/` | `relevance.py`: offline check of ranking changes (P@10, MAP, search by plant name, simulated feedback) on test queries judged from the records; `estimates.py`: accuracy of the estimated zones and light |
 | `report/` | Progress report |
 | `frontend/` | React + Vite UI: search, filters, table and grid views, pages of 48, relevance feedback |
 
@@ -35,3 +35,5 @@ Optional: rebuild `data/plants.jsonl` (it is in git) and check the ranking after
 - Filtering on flower colour, bloom season, sun, USDA zone, plant type, source (simple)
 - Highlighted result snippets (simple)
 - User relevance feedback with Rocchio (complex): mark plants ✓/✗, then "Update results". ✓ expands and re-weights the query, ✗ removes the plant. `?feedback=off` in the UI address hides it (evaluation baseline)
+
+Data the sources don't provide is labelled: descriptions written from a plant's attributes show "Generated summary", and zones or light needs estimated from other plants of the same genus show "estimated" (hover for how). Zone and light filters say how many plants they hide because that data is missing.

@@ -17,8 +17,17 @@ index = PlantIndex()
 
 @app.get("/api/stats")
 def stats():
-    by_source = Counter(d["source"] for d in index.docs)
-    return {"records": len(index.docs), "sources": len(by_source), "by_source": by_source}
+    docs = index.docs
+    by_source = Counter(s for d in docs for s in d["sources"])
+    return {
+        "records": len(docs),                       # plants, after merging records of the same species
+        "crawled": sum(by_source.values()),         # records taken from the sources
+        "merged": sum(len(d["sources"]) > 1 for d in docs),
+        "sources": len(by_source),
+        "by_source": by_source,
+        "generated": sum(d["description_generated"] for d in docs),
+        "estimated": {f: sum(f in d["estimated"] for d in docs) for f in ("zone", "sun")},
+    }
 
 
 @app.get("/api/search")

@@ -924,3 +924,25 @@ a.pname:hover {
     justify-content: center;
   }
 }
+
+/* values the sources didn't give: estimated zone/light, generated summaries */
+.est {
+  font-size: 13px;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: help;
+}
+
+.gen {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.sci span a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.sci span a:hover {
+  text-decoration: underline;
+}

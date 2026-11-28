@@ -95,6 +95,26 @@ const Dots = ({ colors }) => (
   <div className="dots">{colors.map((c) => <span key={c} className="dot" style={{ background: DOT[c] }} />)}</div>
 );
 const zones = (r) => (r.zone_min == null ? "—" : r.zone_min === r.zone_max ? `${r.zone_min}` : `${r.zone_min}–${r.zone_max}`);
+// a value the source didn't give: estimated from other plants of the same genus (the note says how)
+const Est = ({ note }) => <span className="muted est" title={note}>estimated</span>;
+const Snippet = ({ r }) => (
+  <p className="snippet">
+    {r.description_generated && <span className="gen" title="The source has no description; this summary was generated from the plant’s attributes">Generated summary · </span>}
+    <span dangerouslySetInnerHTML={{ __html: r.snippet }} />
+  </p>
+);
+const Sources = ({ links }) => links.map((l, i) => (
+  <span key={l.url}>{i > 0 && ", "}<a href={l.url} target="_blank" rel="noreferrer">{l.source}</a></span>
+));
+
+// "310 plants without zone data and 12 without light data are not shown"
+function hiddenNote(hidden) {
+  const parts = Object.entries(hidden || {});
+  if (!parts.length) return "";
+  const total = parts.reduce((n, [, k]) => n + k, 0);
+  const text = parts.map(([what, n], i) => `${n}${i === 0 ? (n === 1 ? " plant" : " plants") : ""} without ${what} data`);
+  return `${text.join(" and ")} ${total === 1 ? "is" : "are"} not shown.`;
+}
 
 function CheckRow({ label, count, checked, onChange, dot }) {
   return (
@@ -216,14 +236,14 @@ function ResultsTable({ results, offset, marks, mark }) {
             <Thumb colors={r.colors} image={r.image} />
             <div>
               <a className="pname" href={r.url} target="_blank" rel="noreferrer" dangerouslySetInnerHTML={{ __html: r.name_html }} />
-              <div className="sci"><em>{r.scientific_name}</em><span> · {r.source}</span></div>
-              <p className="snippet" dangerouslySetInnerHTML={{ __html: r.snippet }} />
+              <div className="sci"><em>{r.scientific_name}</em><span> · <Sources links={r.links} /></span></div>
+              <Snippet r={r} />
             </div>
           </div>
           <div className="small">{r.family}<span className="muted">{r.type}</span></div>
           <div className="small"><Dots colors={r.colors} />{r.seasons.join(", ") || "—"}</div>
-          <div className="small">{r.sun.join(", ") || "—"}</div>
-          <div className="small">{zones(r)}</div>
+          <div className="small">{r.sun.join(", ") || "—"}{r.estimated.sun && <Est note={r.estimated.sun} />}</div>
+          <div className="small">{zones(r)}{r.estimated.zone && <Est note={r.estimated.zone} />}</div>
           <div className="small muted">{r.score ?? "—"}</div>
           {FEEDBACK_ON && <div className="right"><FeedbackButtons record={r} value={marks[r.id]} mark={mark} /></div>}
         </div>
@@ -241,8 +261,10 @@ function ResultsGrid({ results, marks, mark }) {
             <Thumb colors={r.colors} image={r.image} />
             <div className="pname" dangerouslySetInnerHTML={{ __html: r.name_html }} />
             <div className="sci"><em>{r.scientific_name}</em></div>
-            <p className="snippet" dangerouslySetInnerHTML={{ __html: r.snippet }} />
-            <div className="small"><Dots colors={r.colors} />{[r.seasons.join(", "), r.sun.join(", ")].filter(Boolean).join(" · ")}</div>
+            <Snippet r={r} />
+            <div className="small"><Dots colors={r.colors} />
+              {[r.seasons.join(", "), r.sun.join(", ") + (r.estimated.sun ? " (estimated)" : "")].filter(Boolean).join(" · ")}
+            </div>
           </a>
           {FEEDBACK_ON && <FeedbackButtons record={r} value={marks[r.id]} mark={mark} />}
         </div>
@@ -261,8 +283,16 @@ function AboutDialog({ dialogRef, stats }) {
         {stats ? (
           <>
             <p>
-              {stats.records} plant records were crawled from {stats.sources} public plant databases, normalised to one
-              schema (flower colour, bloom season, sun exposure, USDA zone, plant type) and indexed with BM25.
+              {stats.crawled} plant records were crawled from {stats.sources} public plant databases and normalised to
+              one schema (flower colour, bloom season, sun exposure, USDA zone, plant type). Records of the same species
+              were merged ({stats.merged} plants have data from more than one database), leaving {stats.records} plants,
+              indexed with BM25.
+            </p>
+            <p>
+              Where a database has no description, a summary was generated from the plant’s attributes
+              ({stats.generated} plants, marked “Generated summary”). Missing hardiness zones ({stats.estimated.zone})
+              and light needs ({stats.estimated.sun}) were estimated from other plants of the same genus and are
+              marked “estimated”.
             </p>
             <ul>
               {Object.entries(stats.by_source).map(([s, n]) => <li key={s}><span>{s}</span><span className="count">{n} records</span></li>)}
@@ -331,7 +361,9 @@ export default function App() {
     if (!query && sort === "relevance") setSort("name");
   };
   const first = data.facets === null; // no search has answered yet
-  const subtitle = sort === "zone" ? "By hardiness zone, hardiest first"
+  const subtitle = query && data.searchable === false && !applied.relevant.length
+    ? `No searchable words in “${query}”, so all plants are shown`
+    : sort === "zone" ? "By hardiness zone, hardiest first"
     : sort === "name" || !canRank ? "A to Z by common name"
     : !applied.relevant.length ? `Best matches for “${query}”`
     : `${query ? `Best matches for “${query}”, adjusted` : "Ranked"} using ${applied.relevant.length} plant${applied.relevant.length > 1 ? "s" : ""} you marked`;
@@ -361,6 +393,7 @@ export default function App() {
               <h2>{error ? "Search unavailable" : first ? "Loading plants…" : `${data.total} plants`}</h2>
               <p className="sub">{first || error ? "" : loading ? "Searching…" : subtitle}</p>
               {!error && data.expansion?.length > 0 && <p className="sub">Also looking for: {data.expansion.join(", ")}</p>}
+              {!error && !first && hiddenNote(data.hidden) && <p className="sub">{hiddenNote(data.hidden)}</p>}
             </div>
             <div className="controls">
               <span className="muted">Sort</span>

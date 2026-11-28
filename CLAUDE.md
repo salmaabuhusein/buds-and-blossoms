@@ -16,15 +16,16 @@ cd frontend && npm run build                             # check that the fronte
 .venv/bin/python crawler/crawl.py                        # rebuild data/plants.jsonl
 ```
 
-`.venv/bin/python eval/relevance.py [--compare] [--per-query]` checks ranking on test queries judged from the records (P@10, MAP, known-item MRR, simulated feedback). Run it after any ranking change. Porter and Krovetz in `--compare` need `nltk` / `krovetzstemmer`, which are not in requirements.
+`.venv/bin/python eval/relevance.py [--compare] [--per-query]` checks ranking on test queries judged from the records (P@10, MAP, known-item MRR, simulated feedback); judgements use real values only, never estimated ones. Run it after any ranking change. Porter and Krovetz in `--compare` need `nltk` / `krovetzstemmer`, which are not in requirements. `eval/estimates.py` measures the accuracy of the estimated zones and light (leave-one-out).
 
 There are no automated tests or linters. The index is built in memory at startup, so restart the API after changing `data/plants.jsonl` (`--reload` only watches Python files).
 
 ## Architecture
-`crawler/crawl.py` → `crawler/normalize.py` → `data/plants.jsonl` → `indexer/index.py` → `backend/app.py` → `frontend/src/App.jsx`
+`crawler/crawl.py` → `crawler/normalize.py` → `crawler/enrich.py` → `data/plants.jsonl` → `indexer/index.py` → `backend/app.py` → `frontend/src/App.jsx`
 
 - **crawl.py**: for each source (`mbg`, `ncsu`, `wf`), a URL generator and a parser. A parser returns raw fields (`color_raw`, `sun_raw`, ...) or `None`.
-- **normalize.py**: the only place that maps site vocabulary to the shared schema.
+- **normalize.py**: the only place that maps site vocabulary to the shared schema. Also adds cultivar names ("Daylily 'Autumn Red'") and flags generated descriptions (`description_generated`).
+- **enrich.py**: runs after the crawl. Merges records of the same species from different sources (`sources`, `links`, `other_names`; the most complete record leads), then estimates missing zone and light from the other plants of the same genus (`estimated: {field: note}`). Estimates never feed other estimates.
 - **inverted.py**: inverted index, BM25 with IDF `log((M+1)/df)` over weighted queries, a bigram index for phrase bonuses, and Rocchio (α 8, β 16, γ 4; new terms must occur in 2+ marked plants). Knows nothing about plants.
 - **index.py**: tokenising, stop list, plural stemming (swappable via `STEMMER`), query terms and phrases, field weights, search, facet counts, snippets and highlighting.
 - **app.py**: thin layer with `GET /api/search` (paged: `page`, `page_size` default 50, max 200; total and facets cover all hits) and `GET /api/stats`. The UI asks for 48 per page and returns to page 1 on any new query, filter, sort or feedback.
@@ -42,6 +43,8 @@ Filters combine with OR inside an attribute and AND across attributes. Facet cou
 - **Query and document text must go through the same `tokenize()`**. Query-only steps (dropping generic words, fall/autumn expansion) belong in `query_concepts()`.
 - **Highlighting** works on escaped HTML that React inserts with `dangerouslySetInnerHTML`: always `html.escape()` first, and never mark inside entities.
 - **Normaliser changes** can shift which plants qualify (500 per source, needing a colour and a photo). Compare the dataset before and after.
+- **Estimated and generated data is always labelled** in the UI ("estimated" with its note, "Generated summary") and described in the About dialog. Estimated light is indexed in the description field, not the attributes: as a real attribute it outranked real data, and it must not become feedback evidence.
+- **A record's `sources` is a list** (merged records have several); the source filter and facet use it, and each source contributes 500 records before merging.
 - **Sampling**: each source's candidate pages are shuffled with a fixed seed (`spread()`), so the first 500 usable plants are spread over the whole site and a rebuild from the cache gives the same records. Don't reintroduce alphabetical walks.
 
 ## Current state
@@ -49,14 +52,13 @@ Relevance feedback works in the table and grid: "Update results" sends `relevant
 
 Known limits:
 - Any one query word matches, so results are broad. Scores favour records matching more query words; phrases count only in names (in descriptions they hurt P@10). With a query, feedback only re-ranks the plants matching it (plus the ✓ ones) and adds none. When browsing, feedback keeps plants that have at least half of the expansion values ("Also looking for"); multi-word attribute values such as "partial shade" count as one value.
-- 537 records have no zone (all 500 Wildflower Center ones: the site has none), 318 have no light data (314 Wildflower Center pages have no growing conditions) and 284 have generated descriptions (283 Wildflower Center).
-- 25 scientific names appear in more than one source.
+- 1,500 crawled records give 1,475 plants (25 species were in two sources). 278 descriptions are generated (all Wildflower Center, whose pages often have no text). The Wildflower Center has no zones and often no light: 214 zones and 185 light values are estimated, 310 zones and 129 light values are still missing; zone and light filters say how many plants they hide for that reason.
+- Estimate accuracy (`eval/estimates.py`): zones estimated from other sources get 79% of "grows in zone z?" answers right (blanket guess: 70%); light estimates for Wildflower Center plants have 70% precision and 78% recall.
+- 27 common names are shared by different species ("Bishop's Hat": 5 Epimedium species); the scientific name tells them apart.
 
 ## Planned
 1. Logging for the evaluation (time, queries, marks).
-2. Merge cross-source duplicates; label generated descriptions.
-3. Notices for records hidden by missing data.
-4. Pilot, then the evaluation: time, number of queries, plants found and SUS.
+2. Pilot, then the evaluation: time, number of queries, plants found and SUS.
 
 ## Working conventions
 - Commit or push only when asked.

@@ -1,4 +1,7 @@
-"""Polite crawler for three plant databases -> data/plants.jsonl (one normalized record per line).
+"""Polite crawler for three plant databases -> data/plants.jsonl (one plant per line).
+
+Each page is parsed, normalised (normalize.py), and after the crawl records of the same species are merged
+and missing zone and light are estimated (enrich.py).
 
 Sources:
   mbg  Missouri Botanical Garden Plant Finder   (A-Z list pages)
@@ -17,6 +20,7 @@ import requests
 from bs4 import BeautifulSoup
 
 sys.path.insert(0, str(Path(__file__).parent))
+from enrich import enrich, species_key  # noqa: E402
 from normalize import normalize  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -313,7 +317,7 @@ def main():
             rec = normalize(raw)
             if not rec or not rec["colors"] or not rec["image"]:
                 continue  # keep flowering plants that have a photo
-            dedup = (rec["scientific_name"].lower(), rec["source"])
+            dedup = (species_key(rec), rec["source"])
             if dedup in seen:
                 continue
             seen.add(dedup)
@@ -322,12 +326,14 @@ def main():
             if n % 25 == 0:
                 print(f"  {n} records")
         print(f"  {key}: {n} records")
+    crawled = len(records)
+    records = enrich(records)  # one record per species; estimates for missing zone and light
     OUT.parent.mkdir(parents=True, exist_ok=True)
     with OUT.open("w") as f:
         for i, r in enumerate(records):
             r["id"] = i
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
-    print(f"wrote {len(records)} records -> {OUT}")
+    print(f"wrote {len(records)} plants from {crawled} records -> {OUT}")
 
 
 if __name__ == "__main__":

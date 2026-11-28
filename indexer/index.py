@@ -21,7 +21,8 @@ there do does did been being having""".split())
 GENERIC = {"flower", "flowering", "bloom", "blooming", "plant", "something", "anything", "looking", "want",
            "need", "like", "nice", "pretty", "good", "grow", "growing", "kind", "type"}
 SYNONYMS = {"fall": ["autumn"], "autumn": ["fall"]}  # season label vs. wording in descriptions
-FACETS = {"colors": "colors", "seasons": "seasons", "sun": "sun", "type": "type", "source": "source"}
+FACETS = {"colors": "colors", "seasons": "seasons", "sun": "sun", "type": "type", "source": "sources"}
+MISSING = {"zone": "zone", "sun": "light"}  # filters that hide records without that data
 
 
 IRREGULAR = {"leaves": "leaf", "irises": "iris", "cacti": "cactus", "cactuses": "cactus", "crocuses": "crocus"}
@@ -84,12 +85,24 @@ def attribute_values(r):
     return r["colors"] + r["seasons"] + r["sun"] + [r["type"], r["family"]]
 
 
+def name_key(r):
+    """Sort key: "'Black Adder' Giant Hyssop" sorts under B, not before A."""
+    return re.sub(r"^[^a-z0-9]+", "", r["name"].lower())
+
+
+def has_data(r, key):
+    return r["zone_min"] is not None if key == "zone" else bool(r[key])
+
+
 def doc_fields(r):
+    # estimated light (crawler/enrich.py) stays searchable, but weighs like a description word and never becomes
+    # feedback evidence: with the weight of real attributes it outranked real data (lower P@10, eval/relevance.py)
+    estimated = r["sun"] if "sun" in r["estimated"] else []
     return {
-        "name": r["name"],
+        "name": " ".join([r["name"]] + r["other_names"]),  # names used by the other sources of a merged record
         "scientific": r["scientific_name"],
-        "attributes": " ".join(attribute_values(r)),
-        "text": r["description"] + " " + r["extra_text"],
+        "attributes": " ".join(v for v in attribute_values(r) if v not in estimated),
+        "text": " ".join([r["description"], r["extra_text"]] + estimated),
     }
 
 
@@ -196,9 +209,9 @@ class PlantIndex:
         facets = self.facet_counts(pool, filters)
         hits = [i for i in pool if self.matches(self.docs[i], filters)]
         if sort == "zone":  # hardiest first; records without a zone last
-            hits.sort(key=lambda i: (self.docs[i]["zone_min"] or 99, self.docs[i]["name"].lower()))
+            hits.sort(key=lambda i: (self.docs[i]["zone_min"] or 99, name_key(self.docs[i])))
         elif sort == "name" or scores is None:
-            hits.sort(key=lambda i: self.docs[i]["name"].lower())
+            hits.sort(key=lambda i: name_key(self.docs[i]))
         else:
             hits.sort(key=lambda i: -scores[i])
         q = query_terms(query)
@@ -215,8 +228,17 @@ class PlantIndex:
             d["name_html"] = highlight(html.escape(d["name"]), q)
             d.pop("extra_text", None)
             results.append(d)
+        # records that a zone or light filter hides only because that data is missing
+        hidden = {}
+        for key, label in MISSING.items():
+            if filters.get(key):
+                others = {k: v for k, v in filters.items() if k != key}
+                n = sum(1 for i in pool if not has_data(self.docs[i], key) and self.matches(self.docs[i], others))
+                if n:
+                    hidden[label] = n
         return {"total": total, "page": page if page_size else 1, "page_size": page_size or total,
-                "results": results, "facets": facets, "expansion": expansion}
+                "results": results, "facets": facets, "expansion": expansion, "hidden": hidden,
+                "searchable": bool(query_concepts(query)) or not query.strip()}
 
 
 def highlight(escaped_text, qtoks):

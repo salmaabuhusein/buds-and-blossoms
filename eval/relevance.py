@@ -19,6 +19,8 @@ import indexer.inverted as V  # noqa: E402
 
 
 def has(d, field, value):
+    if field in d["estimated"]:  # judge with real data only; estimated light is not evidence of relevance
+        return False
     return value in d[field] if isinstance(d[field], list) else d[field] == value
 
 

@@ -101,6 +101,24 @@ def norm_type(raw):
     return "Other"
 
 
+def with_cultivar(name, sci):
+    """Cultivars share their species' common name (12 records of "Daylily"): add the cultivar, as in
+    "Daylily 'Autumn Red'", or else the trade name written in capitals ("Coreopsis SOLANNA GOLDEN SPHERE" ->
+    "Tickseed Solanna Golden Sphere"), unless the name already is one of them ("Leda" for Rosa 'Leda')."""
+    epithets = sci.split(" ", 1)[1] if " " in sci else ""
+    m = re.search(r"['‘](.+)['’]", sci)  # greedy: "Hemerocallis 'Ciel D'Or'"
+    if m:
+        extra = f"'{m.group(1)}'"
+    else:
+        trade = re.search(r"\b[A-Z][A-Z'’&-]+(?: [A-Z][A-Z'’&-]*)*$", epithets)  # at least two capitals
+        if not trade:
+            return name
+        extra = " ".join(w[0] + w[1:].lower() for w in trade.group(0).split())
+    if extra.strip("'").lower() in name.lower() or name.lower() in epithets.lower():
+        return name
+    return f"{name} {extra}"
+
+
 def normalize(r):
     if not r.get("name") or not r.get("scientific_name"):
         return None
@@ -109,12 +127,14 @@ def normalize(r):
     if not colors:  # fall back to scanning the flower description
         colors = norm_colors(r.get("extra_text", "")[:300])
     ptype = "Orchid" if r.get("family") == "Orchidaceae" else norm_type(r.get("type_raw"))
-    name = r["name"].strip()
+    name = r["name"].strip().rstrip(" .,;")  # "Blue Devil."
     if name.islower():
         name = " ".join(w[:1].upper() + w[1:] for w in name.split())  # str.title() breaks "monk's"
+    name = with_cultivar(name, r["scientific_name"].strip())
     seasons = norm_seasons(r.get("season_raw"))
     sun = norm_sun(r.get("sun_raw"))
     desc = (r.get("description") or "").strip() or (r.get("extra_text") or "").strip()
+    generated = not desc
     if not desc:  # last resort: a readable summary built from the structured fields
         art = "An" if ptype[0].lower() in "aeiou" else "A"
         bits = [f"{art} {ptype.lower()} in the {r.get('family') or 'unknown'} family"]
@@ -132,6 +152,7 @@ def normalize(r):
         "family": r.get("family", ""),
         "type": ptype,
         "description": desc,
+        "description_generated": generated,
         "extra_text": r.get("extra_text", ""),
         "colors": colors,
         "seasons": seasons,
