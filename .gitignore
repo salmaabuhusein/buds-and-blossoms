@@ -6,4 +6,4 @@ data/crawl.log
 .DS_Store
 __pycache__/
 project-instructions*.pdf
-data/logs/
+
