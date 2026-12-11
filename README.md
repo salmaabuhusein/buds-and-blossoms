@@ -30,6 +30,18 @@ Optional: rebuild `data/plants.jsonl` (it is in git) and check the ranking after
 .venv/bin/python eval/relevance.py                      # P@10, MAP, ...; --compare for the settings comparison
 ```
 
+## User evaluation
+Open one task per page load: `http://localhost:5173/?participant=P1&task=1` (add `&feedback=off` for the condition without relevance feedback). The participant presses "Finish task" at the end. Actions are logged to `data/logs/P1.jsonl` (not in git); use codes, not names, as participant ids.
+
+```bash
+.venv/bin/python eval/materials.py           # printable session packs -> eval/materials/<participant>.html
+.venv/bin/python eval/analyse.py --templates # empty CSVs for the paper forms, in data/logs/
+.venv/bin/python eval/analyse.py             # judged answers, SUS, tables -> data/logs/results.md
+.venv/bin/python eval/sessions.py            # log summary only -> data/logs/summary.csv
+```
+
+The design, tasks, judging rules and schedule are in [eval/PLAN.md](eval/PLAN.md).
+
 ## Features
 - Results in a table, 48 per page (simple)
 - Filtering on flower colour, bloom season, sun, USDA zone, plant type, source (simple)

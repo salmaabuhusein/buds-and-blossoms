@@ -16,7 +16,7 @@ cd frontend && npm run build                             # check that the fronte
 .venv/bin/python crawler/crawl.py                        # rebuild data/plants.jsonl
 ```
 
-`.venv/bin/python eval/relevance.py [--compare] [--per-query]` checks ranking on test queries judged from the records (P@10, MAP, known-item MRR, simulated feedback); judgements use real values only, never estimated ones. Run it after any ranking change. Porter and Krovetz in `--compare` need `nltk` / `krovetzstemmer`, which are not in requirements. `eval/estimates.py` measures the accuracy of the estimated zones and light (leave-one-out).
+`.venv/bin/python eval/relevance.py [--compare] [--per-query]` checks ranking on test queries judged from the records (P@10, MAP, known-item MRR, simulated feedback); judgements use real values only, never estimated ones. Run it after any ranking change. Porter and Krovetz in `--compare` need `nltk` / `krovetzstemmer`, which are not in requirements. `eval/estimates.py` measures the accuracy of the estimated zones and light (leave-one-out). `eval/sessions.py` summarises the evaluation logs into one row per participant and task (`data/logs/summary.csv`). The user evaluation is planned in `eval/PLAN.md`; `eval/tasks.py` holds its tasks, judging rules and session orders, `eval/materials.py` makes the printable packs and `eval/analyse.py` judges the answers, scores SUS and writes the result tables.
 
 There are no automated tests or linters. The index is built in memory at startup, so restart the API after changing `data/plants.jsonl` (`--reload` only watches Python files).
 
@@ -28,7 +28,7 @@ There are no automated tests or linters. The index is built in memory at startup
 - **enrich.py**: runs after the crawl. Merges records of the same species from different sources (`sources`, `links`, `other_names`; the most complete record leads), then estimates missing zone and light from the other plants of the same genus (`estimated: {field: note}`). Estimates never feed other estimates.
 - **inverted.py**: inverted index, BM25 with IDF `log((M+1)/df)` over weighted queries, a bigram index for phrase bonuses, and Rocchio (α 8, β 16, γ 4; new terms must occur in 2+ marked plants). Knows nothing about plants.
 - **index.py**: tokenising, stop list, plural stemming (swappable via `STEMMER`), query terms and phrases, field weights, search, facet counts, snippets and highlighting.
-- **app.py**: thin layer with `GET /api/search` (paged: `page`, `page_size` default 50, max 200; total and facets cover all hits) and `GET /api/stats`. The UI asks for 48 per page and returns to page 1 on any new query, filter, sort or feedback.
+- **app.py**: thin layer with `POST /api/log` (evaluation events, appended to `data/logs/<participant>.jsonl`), `GET /api/search` (paged: `page`, `page_size` default 50, max 200; total and facets cover all hits) and `GET /api/stats`. The UI asks for 48 per page and returns to page 1 on any new query, filter, sort or feedback.
 - **App.jsx / styles.css**: the whole UI. No router, state library or CSS framework.
 
 Filters combine with OR inside an attribute and AND across attributes. Facet counts ignore their own attribute's filter.
@@ -48,7 +48,9 @@ Filters combine with OR inside an attribute and AND across attributes. Facet cou
 - **Sampling**: each source's candidate pages are shuffled with a fixed seed (`spread()`), so the first 500 usable plants are spread over the whole site and a rebuild from the cache gives the same records. Don't reintroduce alphabetical walks.
 
 ## Current state
-Relevance feedback works in the table and grid: "Update results" sends `relevant` / `rejected` ids; ✓ expands the query (Rocchio), ✗ removes the plant and, together with a ✓, lowers the weight of terms it shares with the ✓ plants. A new search resets it. `?feedback=off` in the UI address hides it for the evaluation baseline. Nothing is logged yet.
+Relevance feedback works in the table and grid: "Update results" sends `relevant` / `rejected` ids; ✓ expands the query (Rocchio), ✗ removes the plant and, together with a ✓, lowers the weight of terms it shares with the ✓ plants. A new search resets it. `?feedback=off` in the UI address hides it for the evaluation baseline.
+
+Evaluation logging: open the UI as `/?participant=P1&task=1` (plus `&feedback=off` for the baseline). It logs start, searches, every result list shown (query, filters, sort, page, feedback, ids), marks, feedback updates, opened plant links and "Finish task" (a footer button shown only in sessions). Without a participant id nothing is logged. `data/logs/` is gitignored; participant ids must not be names.
 
 Known limits:
 - Any one query word matches, so results are broad. Scores favour records matching more query words; phrases count only in names (in descriptions they hurt P@10). With a query, feedback only re-ranks the plants matching it (plus the ✓ ones) and adds none. When browsing, feedback keeps plants that have at least half of the expansion values ("Also looking for"); multi-word attribute values such as "partial shade" count as one value.
@@ -57,8 +59,7 @@ Known limits:
 - 27 common names are shared by different species ("Bishop's Hat": 5 Epimedium species); the scientific name tells them apart.
 
 ## Planned
-1. Logging for the evaluation (time, queries, marks).
-2. Pilot, then the evaluation: time, number of queries, plants found and SUS.
+1. Pilot, then the evaluation: time, number of queries, plants found and SUS. Design, tasks, judging rules and schedule are in `eval/PLAN.md`.
 
 ## Working conventions
 - Commit or push only when asked.

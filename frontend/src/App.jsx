@@ -19,6 +19,20 @@ const NO_FEEDBACK = { relevant: [], rejected: [] };
 // evaluation baseline: open the page with ?feedback=off
 const FEEDBACK_ON = new URLSearchParams(window.location.search).get("feedback") !== "off";
 
+// evaluation sessions: ?participant=P1&task=2 (plus feedback=off for the baseline) logs what the user does to
+// data/logs/P1.jsonl through the API; without a participant nothing is logged
+const PARAMS = new URLSearchParams(window.location.search);
+const SESSION = /^[A-Za-z0-9_-]{1,20}$/.test(PARAMS.get("participant") || "")
+  ? { participant: PARAMS.get("participant"), task: PARAMS.get("task") || "", condition: FEEDBACK_ON ? "feedback" : "baseline" }
+  : null;
+function log(event, data = {}) {
+  if (!SESSION) return;
+  fetch("/api/log", {
+    method: "POST", headers: { "Content-Type": "application/json" }, keepalive: true,
+    body: JSON.stringify({ ...SESSION, event, t: Date.now(), ...data }),
+  }).catch(() => {});
+}
+
 const PAGE_SIZE = 48; // fills 2, 3, 4 or 6 grid columns evenly
 
 function buildQuery(q, f, sort, fb, page) {
@@ -230,7 +244,7 @@ function ResultsTable({ results, offset, marks, mark }) {
         <div>Light</div><div>Zones</div><div>Score</div>{FEEDBACK_ON && <div className="right">Relevant?</div>}
       </div>
       {results.map((r, i) => (
-        <div className="row" key={r.id}>
+        <div className="row" key={r.id} data-id={r.id} data-rank={offset + i + 1}>
           <div className="num">{offset + i + 1}</div>
           <div className="plant">
             <Thumb colors={r.colors} image={r.image} />
@@ -252,11 +266,11 @@ function ResultsTable({ results, offset, marks, mark }) {
   );
 }
 
-function ResultsGrid({ results, marks, mark }) {
+function ResultsGrid({ results, offset, marks, mark }) {
   return (
     <div className="cards">
-      {results.map((r) => (
-        <div className="card" key={r.id}>
+      {results.map((r, i) => (
+        <div className="card" key={r.id} data-id={r.id} data-rank={offset + i + 1}>
           <a href={r.url} target="_blank" rel="noreferrer">
             <Thumb colors={r.colors} image={r.image} />
             <div className="pname" dangerouslySetInnerHTML={{ __html: r.name_html }} />
@@ -334,29 +348,52 @@ export default function App() {
     setLoading(true);
     fetch("/api/search?" + buildQuery(query, filters, sort, applied, page))
       .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
-      .then((d) => { if (current) { setData(d); setError(false); } })
+      .then((d) => {
+        if (!current) return;
+        setData(d); setError(false);
+        log("results", { query, filters, sort, page: d.page, relevant: applied.relevant, rejected: applied.rejected,
+                         total: d.total, shown: d.results.map((r) => r.id) });
+      })
       .catch(() => { if (current) setError(true); })
       .finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
   }, [query, filters, sort, applied, page, retry]);
 
   // with a query, default to relevance; without one, relevance means nothing, so default to A–Z
-  const submit = (q) => {
+  const submit = (q, how = "typed") => {
+    log("search", { query: q.trim(), how });
     setInput(q); setQuery(q.trim()); setMarks({}); setApplied(NO_FEEDBACK);
     setSort(q.trim() ? "relevance" : "name");
   };
-  const mark = (id, v) => setMarks((m) => ({ ...m, [id]: m[id] === v ? 0 : v }));
+  const mark = (id, v) => {
+    const value = marks[id] === v ? 0 : v;
+    log("mark", { id, value });
+    setMarks((m) => ({ ...m, [id]: value }));
+  };
+  const [finished, setFinished] = useState(false);
+  useEffect(() => { log("start", { width: window.innerWidth }); }, []);
+  useEffect(() => {
+    if (!SESSION) return undefined;
+    const onClick = (e) => { // links to a plant's source page
+      const a = e.target.closest("a"), item = e.target.closest("[data-id]");
+      if (a && item) log("open", { id: item.dataset.id, rank: Number(item.dataset.rank), url: a.href });
+    };
+    document.addEventListener("click", onClick);
+    return () => document.removeEventListener("click", onClick);
+  }, []);
   const marked = (v) => Object.keys(marks).filter((id) => marks[id] === v).sort();
   const relevant = marked(1), rejected = marked(-1);
   const pending = relevant.join() !== applied.relevant.join() || rejected.join() !== applied.rejected.join();
   const canRank = Boolean(query) || applied.relevant.length > 0;
   const applyFeedback = () => {
+    log("feedback", { relevant, rejected });
     setApplied({ relevant, rejected });
     if (relevant.length) setSort("relevance");
     else if (!query && sort === "relevance") setSort("name");
     window.scrollTo({ top: 0 });
   };
   const resetFeedback = () => {
+    log("reset");
     setMarks({}); setApplied(NO_FEEDBACK);
     if (!query && sort === "relevance") setSort("name");
   };
@@ -371,7 +408,7 @@ export default function App() {
   return (
     <>
       <header className="topbar">
-        <button className="brand" onClick={() => { submit(""); setFilters(EMPTY); }}><Logo /><span>Buds &amp; <b>Blossoms</b></span></button>
+        <button className="brand" onClick={() => { submit("", "logo"); setFilters(EMPTY); }}><Logo /><span>Buds &amp; <b>Blossoms</b></span></button>
       </header>
 
       <section className="hero">
@@ -382,7 +419,7 @@ export default function App() {
     </form>
       <div className="try">
         <span>For example</span>
-        {EXAMPLES.map((ex) => <button key={ex} onClick={() => submit(ex)}>{ex}</button>)}
+        {EXAMPLES.map((ex) => <button key={ex} onClick={() => submit(ex, "example")}>{ex}</button>)}
       </div>
       </section>
       <div className="layout">
@@ -406,8 +443,8 @@ export default function App() {
                 <Chevron />
               </div>
               <div className="toggle">
-                <button className={view === "list" ? "on" : ""} onClick={() => setView("list")} title="Table view"><ListIcon /></button>
-                <button className={view === "grid" ? "on" : ""} onClick={() => setView("grid")} title="Grid view"><GridIcon /></button>
+                <button className={view === "list" ? "on" : ""} onClick={() => { log("view", { view: "list" }); setView("list"); }} title="Table view"><ListIcon /></button>
+                <button className={view === "grid" ? "on" : ""} onClick={() => { log("view", { view: "grid" }); setView("grid"); }} title="Grid view"><GridIcon /></button>
               </div>
             </div>
           </div>
@@ -422,7 +459,7 @@ export default function App() {
               {view === "list" ? (
                 <ResultsTable results={data.results} offset={(data.page - 1) * data.page_size} marks={marks} mark={mark} />
               ) : (
-                <ResultsGrid results={data.results} marks={marks} mark={mark} />
+                <ResultsGrid results={data.results} offset={(data.page - 1) * data.page_size} marks={marks} mark={mark} />
               )}
               <Pager page={data.page} pageSize={data.page_size} total={data.total} goTo={goTo} />
             </>
@@ -438,7 +475,12 @@ export default function App() {
             <button className="link" onClick={resetFeedback}>Reset feedback</button>
           </div>
         )}
-        <button className="link" aria-haspopup="dialog" onClick={() => about.current.showModal()}>About the data</button>
+        <button className="link" aria-haspopup="dialog" onClick={() => { log("about"); about.current.showModal(); }}>About the data</button>
+        {SESSION && ( /* apart from "Update results" and styled differently, so the two are not confused */
+          <button className="finish" disabled={finished} onClick={() => { log("finish"); setFinished(true); }}>
+            {finished ? "Task finished" : `Finish task${SESSION.task ? ` ${SESSION.task}` : ""}`}
+          </button>
+        )}
       </footer>
       <AboutDialog dialogRef={about} stats={stats} />
     </>
