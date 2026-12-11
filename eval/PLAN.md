@@ -40,17 +40,17 @@ Single factor, within subjects. Each participant does two tasks in one condition
 The pilot takes the fourth order. Its data is not analysed, so the main study is unbalanced: 2 of 3 participants start with feedback off, and set A is used with feedback on twice. Say so in the limitations.
 
 ## 5. Tasks
-Read each card aloud and leave it on the table. The participant says each plant's name aloud when they choose it, and the observer writes it on the answer sheet. A task ends when 8 plants are named or after 6 minutes; then the participant presses "Finish task".
+Read each card aloud and leave it on the table. The participant says each plant's name aloud when they choose it, and the observer writes it on the answer sheet. A task ends when 2 plants are named or after 6 minutes; then the participant presses "Finish task".
 
-**P0, practice (2 min per block, not analysed):** "You want a shrub that has flowers in autumn. Find a few."
+**P0, practice (2 min per block, not analysed):** "You want a shrub that has flowers in autumn. Find one."
 
-**T1:** "A friend wants to attract hummingbirds to her garden and loves red flowers. Find 8 plants for her."
+**T1:** "A friend wants to attract hummingbirds to her garden and loves red flowers. Find 2 plants for her."
 
-**T2:** "Your garden has a shady corner under big trees, like a small woodland. You'd like something that flowers in spring. Find 8 plants for it."
+**T2:** "Your garden has a shady corner under big trees, like a small woodland. You'd like something that flowers in spring. Find 2 plants for it."
 
-**T3:** "You want to attract butterflies, and your favourite colours are blue and purple. Find 8 plants."
+**T3:** "You want to attract butterflies, and your favourite colours are blue and purple. Find 2 plants."
 
-**T4:** "You have a hot, sunny bed that you rarely water, and you want yellow flowers there. Find 8 plants that can cope with drought."
+**T4:** "You have a hot, sunny bed that you rarely water, and you want yellow flowers there. Find 2 plants that can cope with drought."
 
 ### Judging rules
 A named plant counts as suitable if its record meets every condition. Colours, seasons and light use real values only, not ones marked "estimated" (the same rule as `eval/relevance.py`). The text condition is a word in the record's description.
@@ -65,7 +65,7 @@ A named plant counts as suitable if its record meets every condition. Colours, s
 Plants that fail only because their light is estimated are counted separately, as "borderline".
 
 ### What to expect
-These numbers come from a simulation on the index; check them in the pilot. When the first query names every criterion ("red flowers hummingbirds"), page 1 already holds 35 suitable plants out of 48. In that case feedback has little to add, and both conditions may reach 8 quickly. Differences are more likely when the first query misses a criterion. Feedback can also go wrong: for "dry sunny yellow", marking 2 good plants added "white" to the query and lowered the unseen top 10 from 5 to 3 suitable. If the pilot reaches 8 plants within about 2 minutes in both conditions, raise the target to 12. If it gets fewer than 3, lower it to 5.
+These numbers come from a simulation on the index; check them in the pilot. When the first query names every criterion ("red flowers hummingbirds"), page 1 already holds 35 suitable plants out of 48. In that case feedback has little to add, and both conditions may reach 2 very quickly. Differences are more likely when the first query misses a criterion. Feedback can also go wrong: for "dry sunny yellow", marking 2 good plants added "white" to the query and lowered the unseen top 10 from 5 to 3 suitable. With only 2 plants per task, the pilot should show whether time and searches still differ between the conditions; if both reach 2 plants within about a minute, consider raising the target (change `TARGET` and the task texts in `eval/tasks.py`).
 
 ## 6. Apparatus and setup
 - One laptop, Chrome, the API (`.venv/bin/uvicorn backend.app:app --port 8000`) and UI (`cd frontend && npm run dev`) running locally.

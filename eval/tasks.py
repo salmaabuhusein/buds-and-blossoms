@@ -1,18 +1,18 @@
 """The user evaluation's tasks, judging rules and session orders (eval/PLAN.md), shared by materials.py and analyse.py."""
 import re
 
-TARGET = 8     # plants asked for per task
+TARGET = 2     # plants asked for per task
 MINUTES = 6    # time limit per task
 UI = "http://localhost:5173/"
 
-PRACTICE = "You want a shrub that has flowers in autumn. Find a few."
+PRACTICE = "You want a shrub that has flowers in autumn. Find one."
 TASKS = {
-    "1": "A friend wants to attract hummingbirds to her garden and loves red flowers. Find 8 plants for her.",
+    "1": "A friend wants to attract hummingbirds to her garden and loves red flowers. Find 2 plants for her.",
     "2": "Your garden has a shady corner under big trees, like a small woodland. You'd like something that "
-         "flowers in spring. Find 8 plants for it.",
-    "3": "You want to attract butterflies, and your favourite colours are blue and purple. Find 8 plants.",
+         "flowers in spring. Find 2 plants for it.",
+    "3": "You want to attract butterflies, and your favourite colours are blue and purple. Find 2 plants.",
     "4": "You have a hot, sunny bed that you rarely water, and you want yellow flowers there. "
-         "Find 8 plants that can cope with drought.",
+         "Find 2 plants that can cope with drought.",
 }
 SETS = {"A": ["1", "2"], "B": ["3", "4"]}
 # participant -> [(condition, task set) for block 1, block 2]; PILOT takes the fourth order and is not analysed
