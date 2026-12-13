@@ -59,26 +59,38 @@ def read_csv(name):
 
 
 def load_sessions():
-    """(participant, task, condition) -> events."""
+    """(participant, task) -> events. The condition each event was logged with is checked against the plan."""
     sessions = defaultdict(list)
     for path in sorted(LOGS.glob("*.jsonl")):
         for line in path.open(encoding="utf-8"):
             if line.strip():
                 e = json.loads(line)
-                sessions[(e["participant"], str(e.get("task", "")), e.get("condition", ""))].append(e)
+                sessions[(e["participant"], str(e.get("task", "")))].append(e)
     return sessions
 
 
-def match(plant, latin, shown, records):
-    """Records a written-down name refers to: exact name first, then a close spelling; plants shown during the
-    task are preferred, which settles most shared common names."""
+def match(plant, latin, shown, opened, records):
+    """Records a written-down name refers to: exact name first, then part of a name, then a close spelling;
+    plants shown during the task are preferred, which settles most shared common names. Part of a name
+    ("honeysuckle" for "Brown's Honeysuckle") counts only if exactly one plant opened in the task has it."""
     q, lat = norm(plant), norm(latin)
 
     def names(r):
         return [norm(r["name"]), norm(r["scientific_name"])] + [norm(n) for n in r["other_names"]]
 
-    for pool in ([records[i] for i in shown if i in records], list(records.values())):
-        found = [r for r in pool if q in names(r) and (not lat or norm(r["scientific_name"]).startswith(lat))]
+    def fits_latin(r):
+        return not lat or norm(r["scientific_name"]).startswith(lat)
+
+    pools = ([records[i] for i in shown if i in records], list(records.values()))
+    found = [r for r in pools[0] if q in names(r) and fits_latin(r)]
+    if found:
+        return found, ""
+    part = [records[i] for i in opened if i in records and fits_latin(records[i])
+            and any(f" {q} " in f" {n} " for n in names(records[i]))]
+    if q and len(part) == 1:
+        return part, f"read as “{part[0]['name']}”, the only plant opened in the task whose name contains it"
+    for pool in pools[1:]:
+        found = [r for r in pool if q in names(r) and fits_latin(r)]
         if found:
             return found, ""
     for pool in ([records[i] for i in shown if i in records], list(records.values())):
@@ -157,16 +169,21 @@ def main():
     for p in people:
         for block, (cond, tset) in enumerate(ORDERS[p], 1):
             for t in SETS[tset]:
-                events = sessions.get((p, t, cond))
+                events = sessions.get((p, t))
+                logged = sorted({e.get("condition", "") for e in events or []})
                 if not events:
                     problems.append(f"{p} task {t} ({CONDITION_NAMES[cond]}): no log")
+                elif logged != [cond]:  # e.g. a session page opened without &feedback=off
+                    problems.append(f"{p} task {t}: planned {CONDITION_NAMES[cond]}, but logged as "
+                                    + ", ".join(CONDITION_NAMES.get(c, c or "no condition") for c in logged))
                 log = summarise(events) if events else {}
                 if events and not log["finished"]:
                     problems.append(f"{p} task {t}: no “Finish task”, time runs to the last event")
                 shown = {i for e in events or [] if e["event"] == "results" for i in e.get("shown", [])}
+                opened = {e["id"] for e in events or [] if e["event"] == "open"}
                 verdicts = {}  # record id or plant name -> verdict; a plant named twice counts once
                 for a in (a for a in answers if a["participant"] == p and a["task"] == t):
-                    found, note = match(a["plant"], a.get("latin", ""), shown, records)
+                    found, note = match(a["plant"], a.get("latin", ""), shown, opened, records)
                     kinds = sorted({judge(t, r) for r in found})
                     verdict = kinds[0] if len(kinds) == 1 else ("ambiguous" if kinds else "unknown")
                     if verdict == "ambiguous":

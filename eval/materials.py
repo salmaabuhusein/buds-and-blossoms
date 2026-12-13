@@ -61,7 +61,8 @@ h1 { font-size: 20pt; } h2 { font-size: 15pt; margin-top: 14px; } h3 { font-size
 table { width: 100%; border-collapse: collapse; margin: 6px 0 10px; }
 th, td { border-bottom: 1px solid #e3dfd7; text-align: left; vertical-align: top; padding: 5px 6px; }
 th { font-size: 9.5pt; color: #716f69; font-weight: 600; }
-.url { font: 9pt ui-monospace, Menlo, monospace; word-break: break-all; }
+.url { font: 8.5pt ui-monospace, Menlo, monospace; white-space: nowrap; }  /* a wrapped URL gets linked only up to the break */
+a.url { color: inherit; text-decoration: none; }
 .say { border-left: 3px solid #7a3a5c; background: #f8f1f4; padding: 6px 10px; margin: 6px 0; }
 .box { display: inline-block; width: 12px; height: 12px; border: 1.2px solid #26302a; margin-right: 6px;
        vertical-align: -1px; }
@@ -96,7 +97,8 @@ def run_sheet(p, order):
         steps += [(f"Task {t}", url(p, t, cond), f"{MINUTES} min", "then ratings") for t in SETS[tset]]
         steps += [(f"SUS part {b}", "", "2 min", "paper form")]
         for name, u, time, note in steps:
-            rows.append(f"<tr><td>{name}</td><td class='url'>{escape(u)}</td><td>{time}</td><td>{note}</td></tr>")
+            link = f"<a class='url' href='{escape(u)}'>{escape(u)}</a>" if u else ""  # a real link, not left to the viewer
+            rows.append(f"<tr><td>{name}</td><td>{link}</td><td>{time}</td><td>{note}</td></tr>")
     say = "".join(f"<h3>{title}</h3><div class='say'>{escape(SCRIPT[key])}</div>" for title, key in [
         ("Consent (read aloud)", "consent"), ("Tour, at the start of each block", "tour"),
         ("Feedback demo, only before the feedback block", "feedback"), ("Before the first task", "tasks"),
