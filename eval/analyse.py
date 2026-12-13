@@ -7,7 +7,7 @@
 Inputs in data/logs/ (gitignored), next to the session logs <participant>.jsonl:
   answers.csv       participant,task,plant,latin        one row per plant named (latin only if written down)
   ratings.csv       participant,task,ease,confidence    1-5, from the rating sheets
-  questionnaire.csv participant,block,q1..q10           SUS answers 1-5, block 1 or 2
+  questionnaire.csv participant,block,q1..q10           all-positive SUS answers 1-5, block 1 or 2
   interview.csv     participant,gardening,looks_up_plants,preferred_part   preferred_part: 1, 2 or none
 Outputs: answers_judged.csv (every named plant and its verdict), results.csv (one row per participant and task)
 and results.md (the tables, also printed).
@@ -122,7 +122,8 @@ def fmt(x):
 
 
 def sus_score(answers):
-    return sum((a - 1) if i % 2 else (5 - a) for i, a in enumerate(answers, 1)) * 2.5
+    """All-positive SUS (Sauro & Lewis, 2011): every item gives answer - 1."""
+    return sum(a - 1 for a in answers) * 2.5
 
 
 def table(header, rows):

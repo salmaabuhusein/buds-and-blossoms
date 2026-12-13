@@ -104,19 +104,19 @@ One of you runs the session and reads the script. The other observes, writes the
 Don't help during a task. If asked, say "Do what you would do at home." Use the same wording for every participant.
 
 ### SUS
-Use the standard SUS (Brooke, 1996) with "system" replaced by "search engine", answered 1 (strongly disagree) to 5 (strongly agree):
+Use the all-positive version of the SUS (Sauro & Lewis, 2011), with "website" replaced by "search engine", answered 1 (strongly disagree) to 5 (strongly agree). It asks the same ten things as the standard SUS (Brooke, 1996), but every item is worded positively, so participants cannot misread a reversed item; Sauro and Lewis found its scores equivalent to the standard version's.
 1. I think that I would like to use this search engine frequently.
-2. I found the search engine unnecessarily complex.
+2. I found the search engine to be simple.
 3. I thought the search engine was easy to use.
-4. I think that I would need the support of a technical person to be able to use this search engine.
-5. I found the various functions in this search engine were well integrated.
-6. I thought there was too much inconsistency in this search engine.
-7. I would imagine that most people would learn to use this search engine very quickly.
-8. I found the search engine very cumbersome to use.
+4. I think that I could use the search engine without the support of a technical person.
+5. I found the various functions in the search engine were well integrated.
+6. I thought there was a lot of consistency in the search engine.
+7. I would imagine that most people would learn to use the search engine very quickly.
+8. I found the search engine very intuitive.
 9. I felt very confident using the search engine.
-10. I needed to learn a lot of things before I could get going with this search engine.
+10. I could use the search engine without having to learn anything new.
 
-To score it: odd items give answer − 1, even items give 5 − answer; add them up and multiply by 2.5. The result is 0–100, where about 68 is average; it is not a percentage.
+To score it: each item gives answer − 1; add them up and multiply by 2.5. The result is 0–100, where about 68 is average; it is not a percentage.
 
 ## 8. Analysis
 1. After each session, type the paper forms into the CSV files in `data/logs/` (created by `.venv/bin/python eval/analyse.py --templates`): `answers.csv`, `ratings.csv`, `questionnaire.csv` (SUS) and `interview.csv`.

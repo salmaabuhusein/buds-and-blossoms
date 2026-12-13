@@ -14,17 +14,17 @@ from tasks import CONDITION_NAMES, MINUTES, ORDERS, PRACTICE, SETS, TARGET, TASK
 
 OUT = Path(__file__).resolve().parent / "materials"
 
-SUS = [
+SUS = [  # all-positive SUS (Sauro & Lewis, 2011), "website" replaced by "search engine"
     "I think that I would like to use this search engine frequently.",
-    "I found the search engine unnecessarily complex.",
+    "I found the search engine to be simple.",
     "I thought the search engine was easy to use.",
-    "I think that I would need the support of a technical person to be able to use this search engine.",
-    "I found the various functions in this search engine were well integrated.",
-    "I thought there was too much inconsistency in this search engine.",
-    "I would imagine that most people would learn to use this search engine very quickly.",
-    "I found the search engine very cumbersome to use.",
+    "I think that I could use the search engine without the support of a technical person.",
+    "I found the various functions in the search engine were well integrated.",
+    "I thought there was a lot of consistency in the search engine.",
+    "I would imagine that most people would learn to use the search engine very quickly.",
+    "I found the search engine very intuitive.",
     "I felt very confident using the search engine.",
-    "I needed to learn a lot of things before I could get going with this search engine.",
+    "I could use the search engine without having to learn anything new.",
 ]
 
 SCRIPT = {
